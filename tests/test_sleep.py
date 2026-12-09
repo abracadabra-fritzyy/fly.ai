@@ -192,3 +192,8 @@ def test_sleeper_rejects_rehearsal_and_block_settings_that_silently_disable_them
         Sleeper(RidgeHeads(1e-2), **kw)
     # deliberate edges still construct: no rehearsal, smallest usable block count
     Sleeper(RidgeHeads(1e-2), rehearsal_ratio=0.0, rehearsal_cap=0, blocks=3)
+    # a finite but huge ratio is capped, not a crash: 1e308 * >= 2 rows is inf,
+    # and int(inf) used to raise OverflowError before the cap could apply
+    huge = Sleeper(RidgeHeads(1e-2), rehearsal_ratio=1e308)
+    huge.wake(np.zeros((4, D)), np.zeros(4))
+    assert huge.sleep()["chains"]["all"]["mode"] == "first"

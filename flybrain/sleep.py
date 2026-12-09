@@ -294,7 +294,10 @@ class Sleeper:
         Xt, yt, Xv, yv = X[:len(X) - n_val], y[:len(y) - n_val], X[len(X) - n_val:], y[len(y) - n_val:]
         prune = cur is not None and ((self.nights % self.prune_every == 0) or
                                      (self.max_size is not None and self.learner.size(cur) >= self.max_size))
-        n_reh = (self.rehearsal_cap if prune else min(self.rehearsal_cap, int(len(Xt) * self.rehearsal_ratio)))
+        # cap before int(): a finite but huge ratio (1e308) times >= 2 rows is
+        # inf, and int(inf) crashed sleep() before min(cap, ...) could cap it
+        want = len(Xt) * self.rehearsal_ratio
+        n_reh = self.rehearsal_cap if prune or want >= self.rehearsal_cap else int(want)
         rX, ry = self.memory.sample(n_reh, only)
         if rX is not None:
             Xt, yt = np.concatenate([rX, Xt]), np.concatenate([ry, yt])
