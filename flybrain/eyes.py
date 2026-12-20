@@ -95,6 +95,9 @@ class FeatureDetectors:
         drive = {key: np.float32(0.0) for key in self.last}
         seen = {}
 
+        # Previous angles are keyed by ("opp",) / ("shot", key): shot keys are the
+        # caller's own stable ids, so a shot keyed "opp" must not share the
+        # opponent's slot (it would inherit its angle, and overwrite it).
         def angle_and_growth(key, dx, size):
             angle = size / max(abs(dx), 8.0)
             seen[key] = angle
@@ -103,13 +106,13 @@ class FeatureDetectors:
         if opp is not None:
             dx, size = opp
             s = "L" if dx < 0 else "R"
-            angle, growth = angle_and_growth("opp", dx, size)
+            angle, growth = angle_and_growth(("opp",), dx, size)
             drive[f"loom{s}"] = np.clip(growth * p["loom_gain"] + angle * p["loom_size"], 0, p["cap"])
             drive[f"chase{s}"] = np.clip(p["chase_base"] + p["chase_gain"] * angle, 0, p["cap"])
             drive[f"threat{s}"] = np.clip(p["threat_max"] * np.float32(np.clip(threat, 0, 1)), 0, p["cap"])
         for key, dx, size in shots:
             s = "L" if dx < 0 else "R"
-            _, growth = angle_and_growth(key, dx, size)
+            _, growth = angle_and_growth(("shot", key), dx, size)
             drive[f"shot{s}"] = np.maximum(drive[f"shot{s}"], np.clip(growth * p["shot_gain"], 0, p["cap"]))
         self.previous = seen
         self.last = {key: float(np.mean(amount)) for key, amount in drive.items()}

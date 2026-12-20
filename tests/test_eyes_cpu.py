@@ -71,3 +71,15 @@ def test_feature_detectors_threat_respects_cap(make_brain):
     amounts = [float(a) for _, a in fd.inject(opp=(10.0, 10.0), threat=1.0)]
     assert amounts and max(amounts) <= 0.2 + 1e-6
     assert fd.last["threatR"] == pytest.approx(0.2)
+
+
+def test_a_shot_keyed_opp_does_not_share_the_opponents_angle(make_brain):
+    fd = FeatureDetectors(make_brain())
+    fd.inject(opp=(100.0, 10.0))                       # opponent angle 0.1
+    # A shot first seen this frame has no growth, whatever its key: keyed "opp"
+    # it used to inherit the opponent's previous angle and drive LPLC1 at cap.
+    fd.inject(opp=(100.0, 10.0), shots=[("opp", 100.0, 100.0)])
+    assert fd.last["shotR"] == 0.0
+    # And the opponent's next growth is against its own angle, not the shot's.
+    fd.inject(opp=(50.0, 10.0))                        # angle 0.2, growth 0.1
+    assert fd.last["loomR"] == pytest.approx(0.8)      # 0.1 * loom_gain, capped
